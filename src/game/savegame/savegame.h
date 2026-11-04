@@ -72,17 +72,6 @@ typedef struct
 	size_t size;
 } structdef_t;
 
-/*
- * Connects a human readable
- * mmove_t string with the
- * corresponding pointer
- * */
-typedef struct
-{
-	char	*mmoveStr;
-	mmove_t *mmovePtr;
-} mmoveList_t;
-
 typedef struct
 {
     char ver[32];
