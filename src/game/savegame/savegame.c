@@ -67,6 +67,7 @@
 #include "../../common/header/common.h" // YQ2ARCH
 #include "../header/local.h"
 #include "savegame.h"
+#include "mmoves.h"
 
 /*
  * When ever the savegame version is changed, q2 will refuse to
@@ -137,23 +138,6 @@
  * prototyped above.
  */
 #include "tables/gamefunc_list.h"
-
-/*
- * Prototypes for forward
- * declaration for all game
- * mmove_t functions.
- */
-#include "tables/gamemmove_decs.h"
-
-/*
- * List with pointers to
- * each of the mmove_t
- * functions prototyped
- * above.
- */
-static const mmoveList_t mmoveList[] = {
-	#include "tables/gamemmove_list.h"
-};
 
 /*
  * Spawntemp fields for entity spawning
@@ -475,49 +459,6 @@ FindFunctionByName(const char *name, const functionList_t *fnl)
 	return NULL;
 }
 
-/*
- * Helper function to get the
- * human readable definition of
- * a mmove_t struct by a pointer.
- */
-static const mmoveList_t *
-GetMmoveByAddress(const mmove_t *adr)
-{
-	const mmoveList_t *mml;
-
-	for (mml = mmoveList; mml < ARREND(mmoveList); mml++)
-	{
-		if (mml->mmovePtr == adr)
-		{
-			return mml;
-		}
-	}
-
-	return NULL;
-}
-
-/*
- * Helper function to get the
- * pointer to a mmove_t struct
- * by a human readable definition.
- */
-static mmove_t *
-FindMmoveByName(const char *name)
-{
-	const mmoveList_t *mml;
-
-	for (mml = mmoveList; mml < ARREND(mmoveList); mml++)
-	{
-		if (!strcmp(name, mml->mmoveStr))
-		{
-			return mml->mmovePtr;
-		}
-	}
-
-	return NULL;
-}
-
-
 /* ========================================================= */
 
 static int
@@ -546,23 +487,23 @@ GetFuncLength(const byte *fn, const functionList_t *fnl)
 static int
 GetMmoveLength(const mmove_t *mm)
 {
-	const mmoveList_t *mmove;
+	const char *mmname;
 
 	if (!mm)
 	{
 		return 0;
 	}
 
-	mmove = GetMmoveByAddress(mm);
+	mmname = GetMmoveName(mm);
 
-	if (!mmove)
+	if (!mmname)
 	{
 		gi.dprintf("%s: mmove at address %p not found\n",
 			__func__, mm);
 		return 0;
 	}
 
-	return strlen(mmove->mmoveStr) + 1;
+	return strlen(mmname) + 1;
 }
 
 /*
@@ -662,19 +603,19 @@ WriteFunction(FILE *f, const byte *fn, const functionList_t *fnl)
 static void
 WriteMmove(FILE *f, const mmove_t *mm)
 {
-	const mmoveList_t *mmove;
+	const char *mmname;
 
 	if (!mm)
 	{
 		return;
 	}
 
-	mmove = GetMmoveByAddress(mm);
+	mmname = GetMmoveName(mm);
 
-	if (mmove)
+	if (mmname)
 	{
-		size_t len = strlen(mmove->mmoveStr) + 1;
-		sg_fwrite(mmove->mmoveStr, len, f);
+		size_t len = strlen(mmname) + 1;
+		sg_fwrite(mmname, len, f);
 	}
 }
 
@@ -817,7 +758,7 @@ ReadFunction(FILE *f, int len, const functionList_t *fnl)
 static mmove_t *
 ReadMmove(FILE *f, int len)
 {
-	char mmoveStr[128];
+	char mmname[128];
 	mmove_t *mm;
 
 	if (!len)
@@ -825,13 +766,13 @@ ReadMmove(FILE *f, int len)
 		return NULL;
 	}
 
-	ReadStringToBuf(f, len, mmoveStr, sizeof(mmoveStr));
+	ReadStringToBuf(f, len, mmname, sizeof(mmname));
 
-	mm = FindMmoveByName(mmoveStr);
+	mm = FindMmoveByName(mmname);
 	if (!mm)
 	{
 		gi.dprintf("%s: mmove %s not found\n",
-			__func__, mmoveStr);
+			__func__, mmname);
 	}
 
 	return mm;
