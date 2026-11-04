@@ -65,9 +65,11 @@
  */
 
 #include "../../common/header/common.h" // YQ2ARCH
+#include "../../common/header/funclist.h"
 #include "../header/local.h"
 #include "savegame.h"
 #include "mmoves.h"
+#include "funclists.h"
 
 /*
  * When ever the savegame version is changed, q2 will refuse to
@@ -124,20 +126,6 @@
 #endif
 
 /* ========================================================= */
-
-/*
- * Prototypes for forward
- * declaration for all game
- * functions.
- */
-#include "tables/gamefunc_decs.h"
-
-/*
- * List with function pointer
- * to each of the functions
- * prototyped above.
- */
-#include "tables/gamefunc_list.h"
 
 /*
  * Spawntemp fields for entity spawning
@@ -403,77 +391,21 @@ GetFunctionList(int field_ofs, const fptrList_t *fpl)
 	return NULL;
 }
 
-/*
- * Helper function to get
- * the human readable function
- * definition by an address.
- * Called by WriteField1 and
- * WriteField2.
- */
-static const fnlist_entry_t *
-GetFunctionByAddress(const byte *adr, const functionList_t *fnl)
-{
-	const fnlist_entry_t *fne;
-
-	if (!fnl)
-	{
-		return NULL;
-	}
-
-	for (fne = fnl->start; fne < fnl->end; fne++)
-	{
-		if (fne->funcPtr == adr)
-		{
-			return fne;
-		}
-	}
-
-	return NULL;
-}
-
-/*
- * Helper function to get the
- * pointer to a function by
- * its human readable name.
- * Called by WriteField1 and
- * WriteField2.
- */
-static byte *
-FindFunctionByName(const char *name, const functionList_t *fnl)
-{
-	const fnlist_entry_t *fne;
-
-	if (!fnl)
-	{
-		return NULL;
-	}
-
-	for (fne = fnl->start; fne < fnl->end; fne++)
-	{
-		if (!strcmp(name, fne->funcStr))
-		{
-			return fne->funcPtr;
-		}
-	}
-
-	return NULL;
-}
-
 /* ========================================================= */
 
 static int
-GetFuncLength(const byte *fn, const functionList_t *fnl)
+GetFuncLength(fnvoid fn, const functionList_t *fnl)
 {
-	const fnlist_entry_t *fne;
+	const char *fname;
 
 	if (!fn)
 	{
 		return 0;
 	}
 
-	fne = GetFunctionByAddress(fn, fnl);
+	fname = GetFuncName(fnl, fn);
 
-	if (!fne)
+	if (!fname)
 	{
 		gi.dprintf("%s: function at address %p not found in %s\n",
 			__func__, fn, fnl ? fnl->name : "unknown list");
@@ -481,7 +413,7 @@ GetFuncLength(const byte *fn, const functionList_t *fnl)
 		return 0;
 	}
 
-	return strlen(fne->funcStr) + 1;
+	return strlen(fname) + 1;
 }
 
 static int
@@ -570,7 +502,7 @@ WriteField1(FILE *f, const field_t *field, void *base, const fptrList_t *fpl)
 			*(int *)p = index;
 			break;
 		case F_FUNCTION:
-			*(int *)p = GetFuncLength(*(byte **)p, GetFunctionList(field->ofs, fpl));
+			*(int *)p = GetFuncLength(*(fnvoid *)p, GetFunctionList(field->ofs, fpl));
 			break;
 		case F_MMOVE:
 			*(int *)p = GetMmoveLength(*(mmove_t **)p);
@@ -582,21 +514,21 @@ WriteField1(FILE *f, const field_t *field, void *base, const fptrList_t *fpl)
 }
 
 static void
-WriteFunction(FILE *f, const byte *fn, const functionList_t *fnl)
+WriteFunction(FILE *f, const fnvoid fn, const functionList_t *fnl)
 {
-	const fnlist_entry_t *fne;
+	const char *fname;
 
 	if (!fn)
 	{
 		return;
 	}
 
-	fne = GetFunctionByAddress(fn, fnl);
+	fname = GetFuncName(fnl, fn);
 
-	if (fne)
+	if (fname)
 	{
-		size_t len = strlen(fne->funcStr) + 1;
-		sg_fwrite(fne->funcStr, len, f);
+		size_t len = strlen(fname) + 1;
+		sg_fwrite(fname, len, f);
 	}
 }
 
@@ -638,7 +570,7 @@ WriteField2(FILE *f, const field_t *field, const void *base, const fptrList_t *f
 			}
 			break;
 		case F_FUNCTION:
-			WriteFunction(f, *(const byte **)p, GetFunctionList(field->ofs, fpl));
+			WriteFunction(f, *(const fnvoid *)p, GetFunctionList(field->ofs, fpl));
 			break;
 		case F_MMOVE:
 			WriteMmove(f, *(const mmove_t **)p);
@@ -732,24 +664,24 @@ ReadString(FILE *f, int len, int tag)
 	return s;
 }
 
-static byte *
+static fnvoid
 ReadFunction(FILE *f, int len, const functionList_t *fnl)
 {
-	char funcStr[128];
-	byte *fn;
+	char fname[128];
+	fnvoid fn;
 
 	if (!len)
 	{
 		return NULL;
 	}
 
-	ReadStringToBuf(f, len, funcStr, sizeof(funcStr));
+	ReadStringToBuf(f, len, fname, sizeof(fname));
 
-	fn = FindFunctionByName(funcStr, fnl);
+	fn = FindFuncByName(fnl, fname);
 	if (!fn)
 	{
 		gi.dprintf("%s: function %s not found in %s\n",
-			__func__, funcStr, fnl ? fnl->name : "unknown list");
+			__func__, fname, fnl ? fnl->name : "unknown list");
 	}
 
 	return fn;
@@ -825,7 +757,7 @@ ReadField(FILE *f, const field_t *field, void *base, const fptrList_t *fpl)
 			*(gitem_t **)p = GetItemByIndex(index);
 			break;
 		case F_FUNCTION:
-			*(byte **)p = ReadFunction(f, *(int *)p, GetFunctionList(field->ofs, fpl));
+			*(fnvoid *)p = ReadFunction(f, *(int *)p, GetFunctionList(field->ofs, fpl));
 			break;
 		case F_MMOVE:
 			*(mmove_t **)p = ReadMmove(f, *(int *)p);

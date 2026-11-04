@@ -25,24 +25,6 @@
 
 typedef struct
 {
-	char *funcStr;
-	byte *funcPtr;
-} fnlist_entry_t;
-
-/*
- * Connects a human readable
- * function signature with
- * the corresponding pointer
- */
-typedef struct
-{
-	const char *name;
-	const fnlist_entry_t *start;
-	const fnlist_entry_t *end;
-} functionList_t;
-
-typedef struct
-{
 	int ofs;
 	const functionList_t *fnlist;
 } fplist_entry_t;
