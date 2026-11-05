@@ -997,9 +997,11 @@ GAME_OBJS_ = \
 	src/game/player/trail.o \
 	src/game/player/view.o \
 	src/game/player/weapon.o \
-	src/game/savegame/savegame.o \
+	src/game/savegame/fields.o \
 	src/game/savegame/funclists.o \
-	src/game/savegame/mmoves.o
+	src/game/savegame/mmoves.o \
+	src/game/savegame/savegame.o \
+	src/game/savegame/structdefs.o
 
 # ----------
 
