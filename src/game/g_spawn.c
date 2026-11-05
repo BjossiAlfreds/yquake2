@@ -26,6 +26,8 @@
 
 #include "header/local.h"
 #include "savegame/tables/spawnfunc_decs.h"
+#include "savegame/fields.h"
+#include "savegame/structdefs.h"
 
 typedef struct
 {
@@ -147,14 +149,14 @@ ED_ParseField(const char *key, const char *value, edict_t *ent)
 		return;
 	}
 
-	f = FindSpawntempField(key);
+	f = FindSpawnfield(&sd_spawntemp, key);
 	if (f)
 	{
 		b = (byte *)&st + f->ofs;
 	}
 	else
 	{
-		f = FindSpawnfield(key);
+		f = FindSpawnfield(&sd_ent, key);
 		if (!f)
 		{
 			gi.dprintf("'%s' is not a field. Value is '%s'\n", key, value);

@@ -2,6 +2,8 @@
 #ifndef _FUNCLISTS_H
 #define _FUNCLISTS_H
 
+#include "../../common/header/funclist.h"
+
 const functionList_t fnlist_die;
 const functionList_t fnlist_pain;
 const functionList_t fnlist_prethink;

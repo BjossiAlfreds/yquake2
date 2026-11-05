@@ -504,9 +504,6 @@ extern int meansOfDeath;
 extern edict_t *g_edicts;
 
 #define FOFS(x) (size_t)&(((edict_t *)NULL)->x)
-#define STOFS(x) (size_t)&(((spawn_temp_t *)NULL)->x)
-#define LLOFS(x) (size_t)&(((level_locals_t *)NULL)->x)
-#define CLOFS(x) (size_t)&(((gclient_t *)NULL)->x)
 
 #define random() ((randk() & 0x7fff) / ((float)0x7fff))
 #define crandom() (2.0 * (random() - 0.5))
@@ -570,36 +567,6 @@ extern cvar_t *g_swap_speed;
 #define DROPPED_ITEM 0x00010000
 #define DROPPED_PLAYER_ITEM 0x00020000
 #define ITEM_TARGETS_USED 0x00040000
-
-/* fields are needed for spawning from the entity
-   string and saving / loading games */
-#define FFL_NOSPAWN 1
-
-typedef enum
-{
-	F_INT,
-	F_FLOAT,
-	F_LSTRING, /* string on disk, pointer in memory, TAG_LEVEL */
-	F_VECTOR,
-	F_ANGLEHACK,
-	F_EDICT, /* index on disk, pointer in memory */
-	F_ITEM, /* index on disk, pointer in memory */
-	F_FUNCTION,
-	F_MMOVE,
-	F_IGNORE
-} fieldtype_t;
-
-typedef struct
-{
-	const char *name;
-	size_t ofs;
-	fieldtype_t type;
-	int flags;
-	short save_ver;
-} field_t;
-
-const field_t *FindSpawnfield(const char *key);
-const field_t *FindSpawntempField(const char *key);
 
 extern gitem_t itemlist[];
 extern const int itemlist_len;
