@@ -1,7 +1,7 @@
 
-#include "../header/local.h"
+#include "../../header/local.h"
 #include "structdefs.h"
-#include "funclists.h"
+#include "../funclists.h"
 
 /*
  * Spawntemp fields for entity spawning

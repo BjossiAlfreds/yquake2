@@ -1,8 +1,8 @@
 
-#include "../../common/header/common.h"
-#include "../../common/header/funclist.h"
+#include "../../../common/header/common.h"
 #include "fields.h"
-#include "mmoves.h"
+#include "../../header/local.h"
+#include "../mmoves.h"
 
 const field_t *
 FindSpawnfield(const structdef_t *sd, const char *key)

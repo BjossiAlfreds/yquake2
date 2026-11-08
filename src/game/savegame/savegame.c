@@ -65,11 +65,9 @@
  */
 
 #include "../../common/header/common.h" // YQ2ARCH
-#include "../../common/header/funclist.h"
 #include "../header/local.h"
-#include "fields.h"
-#include "structdefs.h"
-#include "mmoves.h"
+#include "serialize_v5/serialize_v5.h"
+#include "serialize_v5/fields.h"
 #include "savegame.h"
 
 /*
@@ -128,7 +126,7 @@
 
 /* ========================================================= */
 
-static void
+void
 InitAllocations(void)
 {
 	int num_c = maxclients->value;
@@ -236,55 +234,6 @@ InitGame(void)
 /* ========================================================= */
 
 /*
- * Write the client struct into a file.
- */
-static void
-WriteClient(FILE *f, const gclient_t *client)
-{
-	gclient_t temp;
-
-	/* all of the ints, floats, and vectors stay as they are */
-	temp = *client;
-
-	WriteStruct(f, client, &temp, &sd_client);
-}
-
-/*
- * Read the client struct from a file
- */
-static void
-SanitizeClientStruct(gclient_t *cl)
-{
-	client_persistant_t *p;
-
-	p = &cl->pers;
-	p->userinfo[sizeof(p->userinfo) - 1] = 0;
-	p->netname[sizeof(p->netname) - 1] = 0;
-
-	p = &cl->resp.coop_respawn;
-	p->userinfo[sizeof(p->userinfo) - 1] = 0;
-	p->netname[sizeof(p->netname) - 1] = 0;
-
-	ValidateSelectedItem(cl);
-	cl->ammo_index = GetWeaponAmmoIndex(cl->pers.weapon);
-	cl->flood_whenhead = 0;
-}
-
-static void
-ReadClient(FILE *f, gclient_t *client, short save_ver)
-{
-	ReadStruct(f, client, &sd_client, save_ver);
-	SanitizeClientStruct(client);
-
-	if (save_ver < 3)
-	{
-		InitClientResp(client);
-	}
-}
-
-/* ========================================================= */
-
-/*
  * Writes the game struct into
  * a file. This is called whenever
  * the game goes to a new level or
@@ -309,34 +258,10 @@ WriteSaveHeader(FILE *f)
 	sg_fwrite(&sv, sizeof(sv), f);
 }
 
-static void
-WriteGameLocals(FILE *f, qboolean autosave)
-{
-	game_locals_t temp;
-
-	temp = game;
-
-	temp.autosaved = autosave;
-	temp.clients = NULL;
-	temp.maxclients = 0;
-	temp.maxentities = 0;
-	temp.num_items = 0;
-
-	WriteStruct(f, &game, &temp, &sd_game);
-}
-
 void
 WriteGame(const char *filename, qboolean autosave)
 {
-	FILE *f;
-	int i;
-
-	if (!autosave)
-	{
-		SaveClientData();
-	}
-
-	f = Q_fopen(filename, "wb");
+	FILE *f = Q_fopen(filename, "wb");
 
 	if (!f)
 	{
@@ -344,15 +269,13 @@ WriteGame(const char *filename, qboolean autosave)
 		return;
 	}
 
-	WriteSaveHeader(f);
-	WriteGameLocals(f, autosave);
-
-	for (i = 0; i < game.maxclients; i++)
+	if (!autosave)
 	{
-		WriteClient(f, &game.clients[i]);
+		SaveClientData();
 	}
 
-	fclose(f);
+	WriteSaveHeader(f);
+	WriteGame_V5(f, autosave);
 }
 
 /*
@@ -450,29 +373,11 @@ CheckSaveCompatibility(const savegameHeader_t *sv, short save_ver)
 	return NULL;
 }
 
-static void
-SanitizeGameStruct(void)
-{
-	/* these values are set by InitAllocations later */
-	game.clients = NULL;
-	game.maxclients = 0;
-	game.maxentities = 0;
-
-	/* ensure inline strings are null terminated */
-	game.helpmessage1[sizeof(game.helpmessage1) - 1] = 0;
-	game.helpmessage2[sizeof(game.helpmessage2) - 1] = 0;
-	game.spawnpoint[sizeof(game.spawnpoint) - 1] = 0;
-
-	/* no longer using this field for security and stability reasons */
-	game.num_items = 0;
-}
-
 void
 ReadGame(const char *filename)
 {
 	savegameHeader_t sv;
 	FILE *f;
-	int i;
 	const char *errmsg;
 	short save_ver;
 
@@ -502,129 +407,19 @@ ReadGame(const char *filename)
 		return;
 	}
 
-	ReadStruct(f, &game, &sd_game, save_ver);
-	SanitizeGameStruct();
-
-	/* initialize entities and clients arrays */
-	InitAllocations();
-
-	for (i = 0; i < game.maxclients; i++)
-	{
-		ReadClient(f, &game.clients[i], save_ver);
-	}
-
-	fclose(f);
+	ReadGame_V5(f, save_ver);
 }
 
 /* ========================================================== */
 
-/*
- * Helper function to write the
- * edict into a file. Called by
- * WriteLevel.
- */
-static void
-WriteEdict(FILE *f, const edict_t *ent)
-{
-	edict_t temp;
-
-	/* all of the ints, floats, and vectors stay as they are */
-	temp = *ent;
-	temp.client = NULL;
-
-	WriteStruct(f, ent, &temp, &sd_ent);
-}
-
-/*
- * Helper function to write the
- * level local data into a file.
- * Called by WriteLevel.
- */
-static void
-WriteLevelLocals(FILE *f)
-{
-	level_locals_t temp;
-
-	/* all of the ints, floats, and vectors stay as they are */
-	temp = level;
-
-	WriteStruct(f, &level, &temp, &sd_level);
-}
-
-/*
- * Writes the current level
- * into a file.
- */
 void
 WriteLevel(const char *filename)
 {
-	int i;
-	FILE *f;
-
-	f = Q_fopen(filename, "wb");
-
-	if (!f)
-	{
-		gi.error("%s: Couldn't open %s", __func__, filename);
-		return;
-	}
-
-	/* write out edict size for checking */
-	i = sizeof(edict_t);
-	sg_fwrite(&i, sizeof(i), f);
-
-	/* write out level_locals_t */
-	WriteLevelLocals(f);
-
-	/* write out all the entities */
-	for (i = 0; i < globals.num_edicts; i++)
-	{
-		edict_t *ent;
-
-		ent = &g_edicts[i];
-
-		if (!ent->inuse)
-		{
-			continue;
-		}
-
-		sg_fwrite(&i, sizeof(i), f);
-		WriteEdict(f, ent);
-	}
-
-	i = -1;
-	sg_fwrite(&i, sizeof(i), f);
-
-	fclose(f);
+	WriteLevel_V5(filename);
 }
 
 /* ========================================================== */
 
-/*
- * A helper function to
- * read the level local
- * data from a file.
- * Called by ReadLevel.
- */
-static void
-SanitizeLevelStruct(void)
-{
-	/* ensure inline strings are null terminated */
-	level.level_name[sizeof(level.level_name) - 1] = 0;
-	level.mapname[sizeof(level.mapname) - 1] = 0;
-	level.nextmap[sizeof(level.nextmap) - 1] = 0;
-
-	level.pic_health = gi.imageindex("i_health");
-
-	level.body_que %= BODY_QUEUE_SIZE;
-}
-
-static void
-ReadLevelLocals(FILE *f)
-{
-	ReadStruct(f, &level, &sd_level, 0);
-	SanitizeLevelStruct();
-}
 
 /*
  * Reads a level back into the memory.
@@ -638,85 +433,15 @@ ReadLevelLocals(FILE *f)
 void
 ReadLevel(const char *filename)
 {
-	int entnum;
-	FILE *f;
-	int i;
 	edict_t *ent;
+	int i;
 
-	f = Q_fopen(filename, "rb");
+	ReadLevel_V5(filename);
 
-	if (!f)
-	{
-		gi.error("%s: Couldn't open %s", __func__, filename);
-		return;
-	}
-
-	/* free any dynamic memory allocated by
-	   loading the level  base state */
-	gi.FreeTags(TAG_LEVEL);
-
-	/* wipe all the entities */
-	memset(g_edicts, 0, game.maxentities * sizeof(g_edicts[0]));
-	globals.num_edicts = maxclients->value + 1;
-
-	/* check edict size */
-	sg_fread(&i, sizeof(i), f);
-
-	if (i != sizeof(edict_t))
-	{
-		fclose(f);
-		gi.error("%s: mismatched edict size", __func__);
-		return;
-	}
-
-	/* load the level locals */
-	ReadLevelLocals(f);
-
-	/* load all the entities */
-	while (1)
-	{
-		sg_fread(&entnum, sizeof(entnum), f);
-
-		if ((entnum < -1) || (entnum >= game.maxentities))
-		{
-			fclose(f);
-			gi.error("%s: entnum out of bounds: %d", __func__, entnum);
-		}
-
-		if (entnum == -1)
-		{
-			break;
-		}
-
-		if (entnum >= globals.num_edicts)
-		{
-			globals.num_edicts = entnum + 1;
-		}
-
-		ent = &g_edicts[entnum];
-		ReadStruct(f, ent, &sd_ent, 0);
-
-		/* sanitize certain field values */
-		ent->client = NULL;
-		ent->inuse = true;
-		ent->s.number = ent - g_edicts;
-
-		if (!ent->classname)
-		{
-			ent->classname = "noclass";
-		}
-
-		/* let the server rebuild world links for this ent */
-		memset(&ent->area, 0, sizeof(ent->area));
-		gi.linkentity(ent);
-	}
-
-	fclose(f);
-
-	/* mark all clients as unconnected */
-	for (i = 0; i < maxclients->value; i++)
+	for (i = 0; i < game.maxclients; i++)
 	{
 		ent = &g_edicts[i + 1];
+
 		ent->client = game.clients + i;
 		ent->client->pers.connected = false;
 	}
@@ -732,12 +457,10 @@ ReadLevel(const char *filename)
 		}
 
 		/* fire any cross-level triggers */
-		if (ent->classname)
+		if (ent->classname &&
+			strcmp(ent->classname, "target_crosslevel_target") == 0)
 		{
-			if (strcmp(ent->classname, "target_crosslevel_target") == 0)
-			{
-				ent->nextthink = level.time + ent->delay;
-			}
+			ent->nextthink = level.time + ent->delay;
 		}
 	}
 }

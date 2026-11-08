@@ -2,11 +2,8 @@
 #ifndef _FIELDS_H
 #define _FIELDS_H
 
-#include "../header/local.h"
-#include "../../common/header/funclist.h"
+#include "../../../common/header/funclist.h"
 
-/* fields are needed for spawning from the entity
-   string and saving / loading games */
 #define FFL_NOSPAWN 1
 
 typedef enum

@@ -26,8 +26,8 @@
 
 #include "header/local.h"
 #include "savegame/tables/spawnfunc_decs.h"
-#include "savegame/fields.h"
-#include "savegame/structdefs.h"
+#include "savegame/serialize_v5/fields.h"
+#include "savegame/serialize_v5/structdefs.h"
 
 typedef struct
 {
