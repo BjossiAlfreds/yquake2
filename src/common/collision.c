@@ -270,7 +270,16 @@ CM_WritePortalState(FILE *f)
 void
 CM_ReadPortalState(fileHandle_t f)
 {
+	size_t i;
+
 	FS_Read(portalopen, sizeof(portalopen), f);
+
+	/* normalize file endian values to system */
+	for (i = 0; i < ARRLEN(portalopen); i++)
+	{
+		portalopen[i] = ((int)portalopen[i]) ? true : false;
+	}
+
 	FloodAreaConnections();
 }
 
