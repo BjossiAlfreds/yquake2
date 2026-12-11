@@ -949,10 +949,19 @@ endif
 
 # Used by the game
 GAME_OBJS_ = \
+	src/common/shared/endian.o \
+	src/common/shared/err_report.o \
 	src/common/shared/flash.o \
 	src/common/shared/funclist.o \
+	src/common/shared/qio.o \
+	src/common/shared/qio_endian.o \
+	src/common/shared/qio_std.o \
+	src/common/shared/qioprint.o \
 	src/common/shared/rand.o \
 	src/common/shared/shared.o \
+	src/common/shared/structrw.o \
+	src/common/shared/structrw_types.o \
+	src/common/shared/structrw_util.o \
 	src/game/g_ai.o \
 	src/game/g_chase.o \
 	src/game/g_cmds.o \
