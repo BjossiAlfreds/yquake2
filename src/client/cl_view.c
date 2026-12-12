@@ -326,7 +326,7 @@ CL_PrepRefresh(void)
 	Com_Printf("sky\r");
 	SCR_UpdateScreen();
 	rotate = (float)strtod(cl.configstrings[CS_SKYROTATE], (char **)NULL);
-	sscanf(cl.configstrings[CS_SKYAXIS], "%f %f %f", &axis[0], &axis[1], &axis[2]);
+	stov(cl.configstrings[CS_SKYAXIS], axis);
 	R_SetSky(cl.configstrings[CS_SKY], rotate, axis);
 
 	Com_Printf("                                     \r");
