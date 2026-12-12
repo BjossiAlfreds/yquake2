@@ -516,6 +516,14 @@ ClosestPointOnBounds(const vec3_t p, const vec3_t amin, const vec3_t amax, vec3_
 	}
 }
 
+int
+stov(const char *s, vec3_t v)
+{
+	VectorClear(v);
+
+	return !s ? 0 : sscanf(s, "%f %f %f", &v[0], &v[1], &v[2]);
+}
+
 qboolean
 IsZeroVector(vec3_t v)
 {

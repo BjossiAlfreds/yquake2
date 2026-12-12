@@ -959,6 +959,8 @@ GAME_OBJS_ = \
 	src/common/shared/qioprint.o \
 	src/common/shared/rand.o \
 	src/common/shared/shared.o \
+	src/common/shared/shared_fieldtypes.o \
+	src/common/shared/shared_structdefs.o \
 	src/common/shared/structrw.o \
 	src/common/shared/structrw_types.o \
 	src/common/shared/structrw_util.o \
