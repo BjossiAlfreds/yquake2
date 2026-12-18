@@ -68,6 +68,7 @@
 #include "../header/local.h"
 #include "serialize_v5/serialize_v5.h"
 #include "serialize_v5/fields.h"
+#include "serialize_v6/serialize_v6.h"
 #include "savegame.h"
 
 /*
@@ -75,7 +76,7 @@
  * load older savegames. This should be bumped if the files
  * in tables/ are changed, otherwise strange things may happen.
  */
-#define SAVEGAMEVER "YQ2-5"
+#define SAVEGAMEVER "YQ2-6"
 
 #ifndef BUILD_DATE
 #define BUILD_DATE __DATE__
@@ -275,7 +276,11 @@ WriteGame(const char *filename, qboolean autosave)
 	}
 
 	WriteSaveHeader(f);
-	WriteGame_V5(f, autosave);
+
+	if (!WriteGame_V6(f, autosave))
+	{
+		gi.error("%s: Write error", __func__);
+	}
 }
 
 /*
@@ -297,6 +302,7 @@ GetSaveVersion(const char *ver)
 		{"YQ2-3", 3},
 		{"YQ2-4", 4},
 		{"YQ2-5", 5},
+		{"YQ2-6", 6}
 	};
 
 	for (i=0; i < ARRLEN(version_mappings); ++i)
@@ -313,6 +319,12 @@ GetSaveVersion(const char *ver)
 static const char *
 CheckSaveCompatibility(const savegameHeader_t *sv, short save_ver)
 {
+	/* v6 uses a platform-independent serializer */
+	if (save_ver >= 6)
+	{
+		return NULL;
+	}
+
 	if (save_ver == 0) // not found in mappings table
 	{
 		return "Savegame from an incompatible version.";
@@ -407,7 +419,18 @@ ReadGame(const char *filename)
 		return;
 	}
 
-	ReadGame_V5(f, save_ver);
+	if (save_ver >= 6)
+	{
+		if (!ReadGame_V6(f))
+		{
+			gi.error("%s: Read error", __func__);
+			return;
+		}
+	}
+	else
+	{
+		ReadGame_V5(f, save_ver);
+	}
 }
 
 /* ========================================================== */
@@ -415,11 +438,57 @@ ReadGame(const char *filename)
 void
 WriteLevel(const char *filename)
 {
-	WriteLevel_V5(filename);
+	FILE *f;
+	saveVersion_t sv;
+
+	f = Q_fopen(filename, "wb");
+	if (!f)
+	{
+		gi.error("%s: Couldn't open %s", __func__, filename);
+		return;
+	}
+
+	memset(sv, 0, sizeof(sv));
+	Q_strlcpy(sv, SAVEGAMEVER, sizeof(sv));
+	if (fwrite(sv, sizeof(sv), 1, f) != 1)
+	{
+		gi.error("%s: Write error", __func__);
+		return;
+	}
+
+	if (!WriteLevel_V6(f))
+	{
+		gi.error("%s: Write error", __func__);
+	}
 }
 
 /* ========================================================== */
 
+static int
+DetectV6Save(FILE *f)
+{
+	saveVersion_t sv;
+
+	if (fread(sv, sizeof(sv), 1, f) != 1)
+	{
+		return 0;
+	}
+
+	sv[sizeof(sv) - 1] = '\0';
+
+	/* no header means old YQ2 save */
+	if (strncmp(sv, "YQ2-", 4))
+	{
+		if (fseek(f, -sizeof(sv), SEEK_CUR))
+		{
+			return 0;
+		}
+
+		return 1;
+	}
+
+	return 2;
+}
 
 /*
  * Reads a level back into the memory.
@@ -433,10 +502,33 @@ WriteLevel(const char *filename)
 void
 ReadLevel(const char *filename)
 {
+	FILE *f;
 	edict_t *ent;
-	int i;
+	int i, ret;
 
-	ReadLevel_V5(filename);
+	f = Q_fopen(filename, "rb");
+	if (!f)
+	{
+		gi.error("%s: Couldn't open %s", __func__, filename);
+		return;
+	}
+
+	ret = DetectV6Save(f);
+	if (!ret)
+	{
+		fclose(f);
+		gi.error("%s: Read error", __func__);
+		return;
+	}
+
+	if (ret == 2)
+	{
+		ReadLevel_V6(f);
+	}
+	else
+	{
+		ReadLevel_V5(f);
+	}
 
 	for (i = 0; i < game.maxclients; i++)
 	{

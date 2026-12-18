@@ -118,18 +118,9 @@ WriteLevelLocals(FILE *f)
 }
 
 void
-WriteLevel_V5(const char *filename)
+WriteLevel_V5(FILE *f)
 {
-	FILE *f;
 	int i;
-
-	f = Q_fopen(filename, "wb");
-
-	if (!f)
-	{
-		gi.error("%s: Couldn't open %s", __func__, filename);
-		return;
-	}
 
 	i = sizeof(edict_t);
 	sg_fwrite(&i, sizeof(i), f);
@@ -244,18 +235,9 @@ SanitizeLevelStruct(void)
 }
 
 void
-ReadLevel_V5(const char *filename)
+ReadLevel_V5(FILE *f)
 {
-	FILE *f;
 	int i;
-
-	f = Q_fopen(filename, "rb");
-
-	if (!f)
-	{
-		gi.error("%s: Couldn't open %s", __func__, filename);
-		return;
-	}
 
 	gi.FreeTags(TAG_LEVEL);
 

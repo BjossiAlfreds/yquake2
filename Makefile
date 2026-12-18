@@ -1015,7 +1015,8 @@ GAME_OBJS_ = \
 	src/game/savegame/serialize_v5/serialize_v5.o \
 	src/game/savegame/serialize_v5/structdefs.o \
 	src/game/savegame/serialize_v6/g_fieldtypes.o \
-	src/game/savegame/serialize_v6/g_structdefs.o
+	src/game/savegame/serialize_v6/g_structdefs.o \
+	src/game/savegame/serialize_v6/serialize_v6.o
 
 # ----------
 

@@ -35,4 +35,6 @@ typedef struct
     char arch[32];
 } savegameHeader_t;
 
+typedef char saveVersion_t[32];
+
 #endif /* SAVEGAME_LOCAL_H */
