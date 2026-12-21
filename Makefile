@@ -1011,6 +1011,7 @@ GAME_OBJS_ = \
 	src/game/savegame/funclists.o \
 	src/game/savegame/mmoves.o \
 	src/game/savegame/savegame.o \
+	src/game/savegame/serialize_v5/datafix.o \
 	src/game/savegame/serialize_v5/fields.o \
 	src/game/savegame/serialize_v5/serialize_v5.o \
 	src/game/savegame/serialize_v5/structdefs.o \
