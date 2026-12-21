@@ -2,6 +2,7 @@
 #include "../../header/local.h"
 #include "fields.h"
 #include "structdefs.h"
+#include "datafix.h"
 
 void InitAllocations(void);
 
@@ -152,9 +153,9 @@ WriteLevel_V5(FILE *f)
  */
 
 static void
-SanitizeClientStruct(gclient_t *cl)
+SanitizeClientStruct(gclient_ot *cl)
 {
-	client_persistant_t *p;
+	client_persistant_ot *p;
 
 	p = &cl->pers;
 	p->userinfo[sizeof(p->userinfo) - 1] = 0;
@@ -164,16 +165,20 @@ SanitizeClientStruct(gclient_t *cl)
 	p->userinfo[sizeof(p->userinfo) - 1] = 0;
 	p->netname[sizeof(p->netname) - 1] = 0;
 
-	ValidateSelectedItem(cl);
-	cl->ammo_index = GetWeaponAmmoIndex(cl->pers.weapon);
 	cl->flood_whenhead = 0;
 }
 
 static void
 ReadClient(FILE *f, gclient_t *client, short save_ver)
 {
-	ReadStruct(f, client, &sd_client, save_ver);
-	SanitizeClientStruct(client);
+	gclient_ot o_client;
+
+	ReadStruct(f, &o_client, &sd_client, save_ver);
+	SanitizeClientStruct(&o_client);
+	Datafix_GClient(&o_client, client);
+
+	ValidateSelectedItem(client);
+	client->ammo_index = GetWeaponAmmoIndex(client->pers.weapon);
 
 	if (save_ver < 3)
 	{
@@ -182,29 +187,33 @@ ReadClient(FILE *f, gclient_t *client, short save_ver)
 }
 
 static void
-SanitizeGameStruct(void)
+SanitizeGameStruct(game_locals_ot *o_game)
 {
 	/* these values are set by InitAllocations later */
-	game.clients = NULL;
-	game.maxclients = 0;
-	game.maxentities = 0;
+	o_game->clients = NULL;
+	o_game->maxclients = 0;
+	o_game->maxentities = 0;
 
 	/* ensure inline strings are null terminated */
-	game.helpmessage1[sizeof(game.helpmessage1) - 1] = 0;
-	game.helpmessage2[sizeof(game.helpmessage2) - 1] = 0;
-	game.spawnpoint[sizeof(game.spawnpoint) - 1] = 0;
+	o_game->helpmessage1[sizeof(o_game->helpmessage1) - 1] = 0;
+	o_game->helpmessage2[sizeof(o_game->helpmessage2) - 1] = 0;
+	o_game->spawnpoint[sizeof(o_game->spawnpoint) - 1] = 0;
 
 	/* no longer using this field for security and stability reasons */
-	game.num_items = 0;
+	o_game->num_items = 0;
 }
 
 void
 ReadGame_V5(FILE *f, short save_ver)
 {
+	game_locals_ot o_game;
 	int i;
 
-	ReadStruct(f, &game, &sd_game, save_ver);
-	SanitizeGameStruct();
+	ReadStruct(f, &o_game, &sd_game, save_ver);
+	SanitizeGameStruct(&o_game);
+
+	memset(&game, 0, sizeof(game));
+	Datafix_GameLocals(&o_game, &game);
 
 	/* initialize entities and clients arrays */
 	InitAllocations();
@@ -222,21 +231,22 @@ ReadGame_V5(FILE *f, short save_ver)
  */
 
 static void
-SanitizeLevelStruct(void)
+SanitizeLevelStruct(level_locals_ot *o_level)
 {
 	/* ensure inline strings are null terminated */
-	level.level_name[sizeof(level.level_name) - 1] = 0;
-	level.mapname[sizeof(level.mapname) - 1] = 0;
-	level.nextmap[sizeof(level.nextmap) - 1] = 0;
+	o_level->level_name[sizeof(o_level->level_name) - 1] = 0;
+	o_level->mapname[sizeof(o_level->mapname) - 1] = 0;
+	o_level->nextmap[sizeof(o_level->nextmap) - 1] = 0;
 
-	level.pic_health = gi.imageindex("i_health");
+	o_level->pic_health = gi.imageindex("i_health");
 
-	level.body_que %= BODY_QUEUE_SIZE;
+	o_level->body_que %= BODY_QUEUE_SIZE;
 }
 
 void
 ReadLevel_V5(FILE *f)
 {
+	level_locals_ot o_level;
 	int i;
 
 	gi.FreeTags(TAG_LEVEL);
@@ -245,18 +255,22 @@ ReadLevel_V5(FILE *f)
 	globals.num_edicts = maxclients->value + 1;
 
 	sg_fread(&i, sizeof(i), f);
-	if (i != sizeof(edict_t))
+	if (i != sizeof(edict_ot))
 	{
 		fclose(f);
 		gi.error("%s: mismatched edict size", __func__);
 		return;
 	}
 
-	ReadStruct(f, &level, &sd_level, 0);
-	SanitizeLevelStruct();
+	ReadStruct(f, &o_level, &sd_level, 0);
+	SanitizeLevelStruct(&o_level);
+
+	memset(&level, 0, sizeof(level));
+	Datafix_LevelLocals(&o_level, &level);
 
 	while (1)
 	{
+		edict_ot o_edict;
 		edict_t *e;
 		int entnum;
 
@@ -279,7 +293,8 @@ ReadLevel_V5(FILE *f)
 		}
 
 		e = &g_edicts[entnum];
-		ReadStruct(f, e, &sd_ent, 0);
+		ReadStruct(f, &o_edict, &sd_ent, 0);
+		Datafix_Edict(&o_edict, e);
 
 		/* sanitize certain field values */
 		e->client = NULL;
