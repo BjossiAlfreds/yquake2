@@ -1395,6 +1395,11 @@ droptofloor(edict_t *ent)
 		return;
 	}
 
+	/* a minor savegame optimization
+	 * items won't think this function again after spawn
+	 */
+	ent->think = NULL;
+
 	v = tv(-15, -15, -15);
 	VectorCopy(v, ent->mins);
 	v = tv(15, 15, 15);
